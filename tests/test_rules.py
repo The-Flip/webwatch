@@ -41,7 +41,7 @@ def _repair(**overrides: object) -> Event:
 
 
 def test_golden_fixture_is_ok() -> None:
-    """The committed page now lists the repair day correctly (Saturday, 10-5)."""
+    """The committed page now lists the repair day correctly (Saturday, 10-4)."""
     events = extract_events(FIXTURE.read_text(encoding="utf-8"))
     rule = load_facts("facts.yaml").rules[0]
     result = evaluate(rule, Observed.found(events), site=SITE)

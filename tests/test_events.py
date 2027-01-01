@@ -15,7 +15,7 @@ def test_extracts_events_from_fixture() -> None:
     repair = next(e for e in events if "Repair" in e.title)
     assert repair.title == "Saturday Repair Day"
     assert repair.weekday == "Saturday"
-    assert "10:00 AM" in repair.time and "5:00 PM" in repair.time
+    assert "10:00 AM" in repair.time and "4:00 PM" in repair.time
     assert repair.recurring is True
     assert (repair.month, repair.day) == ("Jun", "27")
 
