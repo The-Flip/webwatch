@@ -17,12 +17,17 @@ def test_serves_fixture(serve_html):
 
 The `conftest.py` helpers — `load_fixture(name)`, `serve_html(html)`, and `make_transport(handler)` — cover the common cases. Mock at the transport, not by patching `httpx` internals.
 
+Certificate checks don't use an HTTP transport. Pass `fetch_certificate=` to `run_checks` with a fake; `conftest.py` fails any test that tries a live TLS connection.
+
 ## Fixtures: one golden snapshot per source
 
 - Commit **one** real HTML snapshot per source under `tests/fixtures/` (dated, e.g. `theflip_museum_2026-06-23.html`). This is the page as it actually looked.
 - Refresh it with `scripts/capture_fixture.py` (manual, network-using; never run in `make test`). Re-capturing after a site change is how we _notice_ the change — the extractor tests then show what broke.
 - **Do not commit separate "broken" fixtures.** Derive negative cases by mutating the golden HTML in-memory. This avoids fixture bloat and dual-maintenance.
 - An **API-backed source**'s golden fixture is the real JSON response (e.g. `google_maps_2026-09-28.json`), captured with `scripts/capture_fixture.py --source <name>` so the request carries that source's headers and key. Mutate it with `copy.deepcopy` and dict edits instead of BeautifulSoup. See `tests/test_google_maps.py`.
+
+- The registry fixture (`rdap_theflip_museum_*.json`) is `https://rdap.nic.museum/domain/theflip.museum` trimmed to the fields we read plus one nested entity. Refresh it the same way.
+- When the museum deliberately changes a fact, prefer re-capturing the page. If that would disturb date-pinned tests, editing just that value in the fixture is fine; say so in the commit.
 
 ## Prove every status by mutation
 

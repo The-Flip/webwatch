@@ -156,3 +156,78 @@ def test_holiday_hours_must_be_a_mapping() -> None:
 def test_holiday_hours_with_no_windows_raise() -> None:
     with pytest.raises(FactsError, match="thanksgiving"):
         _holiday_facts({"thanksgiving": ", ,"})
+
+
+# --- domains ------------------------------------------------------------------------
+
+
+def test_domains_parse() -> None:
+    domains = parse_facts(
+        {
+            "domains": {
+                "registration": {"domain": "A.museum", "min_days_left": 31},
+                "redirects": ["http://a.museum/"],
+                "certificates": {"hosts": ["a.museum", "b.a.museum"], "min_days_left": 14},
+            }
+        }
+    ).domains
+    assert domains.registration == facts.ExpiryFact("a.museum", 31)
+    assert domains.redirects == ("http://a.museum/",)
+    assert domains.certificates == (
+        facts.ExpiryFact("a.museum", 14),
+        facts.ExpiryFact("b.a.museum", 14),
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"domain": {}},  # misspelled top-level section
+        {"domains": {"certificate": {}}},
+        {"domains": {"certificates": {"host": ["a.museum"], "min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"]}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"], "min_days_left": 0}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"], "min_days_left": True}}},
+        {"domains": {"certificates": {"hosts": ["https://a.museum/"], "min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": "a.museum", "min_days_left": 14}}},
+        {"domains": {"registration": {"min_days_left": 31}}},
+        {"domains": {"registration": {"domain": "a.org", "min_days_left": 31}}},
+        {"domains": {"certificates": {"min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": [], "min_days_left": 14}}},
+        {"domains": {"redirects": ["a.museum"]}},
+        {"domains": {"redirects": ["http://"]}},
+        {"domains": {"redirects": ["https://[a.museum/"]}},
+        {"domains": {"redirects": ["https://a.museum:abc/"]}},
+        {"domains": {"redirects": ["https://a.museum:65536/"]}},
+        {
+            "organization": {"url": "www.a.museum"},
+            "domains": {"redirects": ["http://a.museum/"]},
+        },
+        {"domains": []},
+    ],
+)
+def test_bad_domains_raise(bad: dict) -> None:
+    with pytest.raises(FactsError):
+        parse_facts(bad)
+
+
+@pytest.mark.parametrize(
+    ("host", "valid"),
+    [
+        ("a-b.museum", True),
+        ("a" * 63 + ".museum", True),
+        ("-a.museum", False),
+        ("a-.museum", False),
+        ("a..museum", False),
+        ("museum", False),
+        ("a" * 64 + ".museum", False),
+        ("a." * 124 + "museum", False),  # 254 characters
+    ],
+)
+def test_certificate_hosts_must_be_valid_hostnames(host: str, valid: bool) -> None:
+    data = {"domains": {"certificates": {"hosts": [host], "min_days_left": 14}}}
+    if valid:
+        assert parse_facts(data).domains.certificates[0].host == host
+    else:
+        with pytest.raises(FactsError, match="not a hostname"):
+            parse_facts(data)

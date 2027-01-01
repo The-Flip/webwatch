@@ -1,0 +1,41 @@
+{
+  "objectClassName": "domain",
+  "handle": "DOM6376095-MUSEUM",
+  "ldhName": "theflip.museum",
+  "status": ["client transfer prohibited"],
+  "events": [
+    {
+      "eventAction": "registration",
+      "eventDate": "2025-04-27T21:40:07.619186Z"
+    },
+    {
+      "eventAction": "expiration",
+      "eventDate": "2027-04-27T21:40:07.56521Z"
+    },
+    {
+      "eventAction": "last changed",
+      "eventDate": "2026-06-11T21:47:56.450262Z"
+    },
+    {
+      "eventAction": "last update of RDAP database",
+      "eventDate": "2027-01-01T18:33:47.131732322Z"
+    }
+  ],
+  "entities": [
+    {
+      "objectClassName": "entity",
+      "handle": "1086",
+      "roles": ["registrar", "sponsor"],
+      "events": [
+        {
+          "eventAction": "registration",
+          "eventDate": "2018-10-05T09:56:34Z"
+        },
+        {
+          "eventAction": "last changed",
+          "eventDate": "2025-08-21T11:57:21.349992Z"
+        }
+      ]
+    }
+  ]
+}

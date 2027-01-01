@@ -140,6 +140,25 @@ def url(value: str) -> str:
     return urlunsplit((parts.scheme.lower(), host, path, query, ""))
 
 
+def exact_url(value: str) -> str:
+    """Canonical form of the *precise* address, for checking where a redirect lands.
+
+    Unlike :func:`url`, ``www.`` and every query parameter are significant: a bare
+    domain that fails to redirect to its ``www.`` form must not compare equal to it.
+    Only scheme/host case, an explicit default port (HTTP clients drop it), a
+    trailing ``/``, and the fragment are ignored. Raises
+    ``ValueError`` for anything without a scheme and host.
+    """
+    parts = urlsplit(value.strip())
+    if not parts.scheme or not parts.netloc:
+        raise ValueError(f"not an absolute URL: {value!r}")
+    scheme = parts.scheme.lower()
+    host = parts.netloc.lower()
+    if parts.port is not None and parts.port == {"http": 80, "https": 443}.get(scheme):
+        host = host.rpartition(":")[0]
+    return urlunsplit((scheme, host, parts.path.rstrip("/"), parts.query, ""))
+
+
 def week_hours(windows: dict[str, list[str]]) -> dict[str, str]:
     """Per-weekday hours text from each day's ``"HH:MM - HH:MM"`` windows.
 

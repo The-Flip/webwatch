@@ -3,7 +3,8 @@
 Webwatch checks the places [The Flip](https://www.theflip.museum/) pinball museum appears on the
 web — its own site first, and map/listing/event sites over time — and reports when published
 information is wrong or out of sync. It verifies both static facts (address, hours) and dynamic
-ones (upcoming events, recurring volunteer days).
+ones (upcoming events, recurring volunteer days), and that the domain, redirects, and HTTPS
+certificates are healthy.
 
 It is a sibling of [`flipfix`](../flipfix) (the museum's maintenance-tracking app) and
 [`mailbox`](../mailbox) (mailing-list management), and deliberately mirrors their tooling and

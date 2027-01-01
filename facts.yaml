@@ -60,6 +60,30 @@ organization:
     new_years_eve: '10:00 - 15:00'
     new_years_day: closed
 
+# The museum's domain name, redirects, and HTTPS certificates (webwatch/domains.py).
+domains:
+  # Alert when the registration is within a month of expiring.
+  registration:
+    domain: 'theflip.museum'
+    min_days_left: 31
+
+  # Every address here must lead visitors to exactly organization.url, above.
+  redirects:
+    - 'http://theflip.museum/'
+    - 'https://theflip.museum/'
+    - 'http://www.theflip.museum/'
+    - 'https://www.theflip.museum/'
+
+  # Certificates normally renew themselves about 30 days or more before expiring, so
+  # one this close to expiry means automatic renewal is broken.
+  certificates:
+    min_days_left: 14
+    hosts:
+      - 'theflip.museum'
+      - 'www.theflip.museum'
+      - 'juice.theflip.museum'
+      - 'flipfix.theflip.museum'
+
 # Dynamic expectations evaluated against observed events/schedules.
 # See docs/Facts.md for the full rule schema. These are examples to grow from.
 rules:
@@ -70,7 +94,7 @@ rules:
     match: repair
     frequency: weekly
     weekday: saturday
-    # For recurring events the time matters: volunteer days run 10:00-17:00.
+    # For recurring events the time matters: volunteer days run 10:00-16:00.
     start: '10:00'
     end: '16:00'
     enabled: true

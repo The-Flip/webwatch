@@ -8,6 +8,8 @@ webwatch/                   # repo root (distribution & command are named "webwa
 │   ├── cli.py              # Click CLI — entry point for the `webwatch` command
 │   ├── config.py           # Environment-backed settings — the only reader of env vars
 │   ├── fetch.py            # The single HTTP boundary (retry/backoff, UA, politeness)
+│   ├── tls.py              # Reads HTTPS certificates (the one non-HTTP boundary)
+│   ├── domains.py          # Domain registration, redirect, and certificate checks
 │   ├── facts.py            # Load + validate facts.yaml
 │   ├── rules.py            # Evaluate dynamic rules (clock injected for testability)
 │   ├── expiry.py           # Expired-events check (clock injected)
@@ -59,13 +61,13 @@ webwatch/                   # repo root (distribution & command are named "webwa
 ## Conventions
 
 - **Where code goes**
-  - Anything that makes an HTTP request lives behind `webwatch/fetch.py`. Don't call `httpx` elsewhere.
-  - Site-specific knowledge (URL, anchors, how to read each field) lives in that site's `webwatch/sources/` module — nowhere else.
+  - Anything that makes an HTTP request lives behind `webwatch/fetch.py`. Don't call `httpx` elsewhere. Reading a certificate goes through `webwatch/tls.py`.
+  - Site-specific knowledge (URL, anchors, how to read each field) lives in that site's `webwatch/sources/` module — nowhere else. (The domain probes, which read no page, live in `webwatch/domains.py`.)
   - Generic, reusable extraction belongs in `webwatch/extract/`; if two sources need the same trick, lift it here.
   - Comparison/canonicalization lives in `webwatch/normalize.py`. Checks call it; they don't reimplement it.
   - Configuration and secret access lives in `webwatch/config.py`. Don't read `os.environ` or `decouple.config` anywhere else.
   - Reusable helpers shared across modules get their own module — never dump them in `__init__.py`.
-- **Fetch once, then assert.** Sources fetch and produce an `Observation`; checks consume it. Checks never fetch.
+- **Fetch once, then assert.** Sources fetch and produce an `Observation`; checks consume it. Page checks never fetch; only the domain probes do (see [Checks.md](Checks.md#checks-that-arent-about-a-page-domains-and-certificates)).
 - **One responsibility per module.** Keep `fetch.py` about transport; keep extraction generic in `extract/`; keep site quirks in `sources/`; keep "matches vs differs vs unreadable" in `checks/`.
 - **Tests mirror the package.** `webwatch/result.py` is tested by `tests/test_result.py`. A source `webwatch/sources/theflip_museum.py` is tested by `tests/test_theflip_museum.py` against a committed fixture. Tests never hit the live web unless marked `@pytest.mark.integration` (see [Testing.md](Testing.md)).
 - **Scripts are not part of the package.** Files in `scripts/` are standalone (run via `uv run python scripts/...`) and may use `print`.

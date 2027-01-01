@@ -2,7 +2,7 @@
 
 [`facts.yaml`](../facts.yaml) is webwatch's source of truth — the canonical description of The Flip that web pages are checked against. It is hand-maintained and reviewed in git. When the museum's real-world details change, change them **here first**; webwatch will then flag any site still showing the old information.
 
-There are two parts: static **facts** and dynamic **rules**.
+There are three parts: static **facts**, [**domains**](#domains), and dynamic **rules**. An unknown top-level section is rejected, so a misspelled one can't silently switch checks off.
 
 ## Static facts
 
@@ -89,6 +89,36 @@ Some states are reported as checker conditions rather than verdicts:
   - A well-formed entry not judged for any configured holiday (a one-off closure, or a holiday left blank in `facts.yaml`) is not judged, until it has ended; then it is reported as `holiday_hours.expired`.
 
 A row left up after a holiday alerts on the second daily run after it (`WEBWATCH_ALERT_AFTER_FAILURES`, default 2). To preview a date, run `webwatch check --today YYYY-MM-DD`.
+
+## Domains
+
+`domains` lists what must stay healthy about the museum's web addresses (`webwatch/domains.py`, reported under the site `domains`).
+
+```yaml
+domains:
+  registration:
+    domain: 'theflip.museum' # .museum only: we ask that registry
+    min_days_left: 31
+  redirects: # each must lead to exactly organization.url
+    - 'http://theflip.museum/'
+  certificates:
+    min_days_left: 14
+    hosts: # hostnames, not URLs
+      - 'www.theflip.museum'
+```
+
+Every part is optional; leave one out to stop checking it. Unknown keys and malformed values are rejected on load.
+
+| Check                 | `MISMATCH` when                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `domain_registration` | Fewer than `min_days_left` days remain, the domain isn't registered, or it is on hold, in redemption, or being deleted |
+| `redirect.<url>`      | A visitor ends up anywhere but `organization.url` (`www.` and `https` matter)                                          |
+| `certificate.<host>`  | Fewer than `min_days_left` days remain, or it is expired, not yet valid, self-signed, or for another hostname          |
+
+- **Just auto-renewed.** When a domain reaches its expiry date, the registry extends it before anyone has paid. During that period `domain_registration` is `PARSE_ERROR`, asking you to confirm the renewal was paid.
+- **Untrusted certificate chain.** This is `FETCH_ERROR`, because our own CA bundle could be the cause.
+- **Redirects that don't finish.** A bad certificate along the way, or an HTTP error from the final page, is `FETCH_ERROR`. A challenge page anywhere but `organization.url` is `BLOCKED`.
+- **Not checked:** certificate revocation.
 
 ## Dynamic rules
 

@@ -44,7 +44,7 @@ Coding rules for this project. These complement the always-loaded rules in [`CLA
 
 ## HTTP / fetching
 
-- All fetching goes through `webwatch/fetch.py`. Don't call `httpx` elsewhere.
+- All fetching goes through `webwatch/fetch.py`. Don't call `httpx` elsewhere. Reading a certificate goes through `webwatch/tls.py`.
 - Fetch a page once per source into an `Observation`; don't re-fetch per fact.
 - Build in retry/backoff for transient errors (`429`, `5xx`) and a per-domain politeness delay. Send a descriptive `User-Agent`.
 

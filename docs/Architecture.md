@@ -5,7 +5,9 @@ Webwatch is a small Python CLI that checks the places The Flip appears on the we
 ## Components
 
 - **`webwatch.config`** — Loads configuration and secrets from the environment (via `python-decouple`). The single place that reads `os.environ`. Everything else imports typed values from here.
-- **`webwatch.fetch`** — The one HTTP boundary. Wraps `httpx` with a descriptive User-Agent, timeout, retry/backoff for transient errors, and a per-domain politeness delay. A source can add request headers, such as an API key; keys go in headers, never URLs. For non-HTML error responses (API errors), the error message includes a short excerpt of the body. All network access goes through here so it is uniform and easy to mock.
+- **`webwatch.fetch`** — The one HTTP boundary. Wraps `httpx` with a descriptive User-Agent, timeout, retry/backoff for transient errors, and a per-domain politeness delay. A source can add request headers, such as an API key; keys go in headers, never URLs. For non-HTML error responses (API errors), the error message includes a short excerpt of the body. All HTTP goes through here so it is uniform and easy to mock.
+- **`webwatch.tls`** — The only non-HTTP check traffic: a verified TLS handshake that reads when a host's certificate expires. Separates a bad certificate from a failure that might be ours.
+- **`webwatch.domains`** — The domain registration, redirect, and certificate checks (clock injected). Independent probes configured in `facts.yaml`, run by `run.py` alongside the sources.
 - **`webwatch.extract`** — Robust extraction primitives, independent of any one site:
   - `structured.py` — pulls JSON-LD / schema.org / microdata via `extruct`.
   - `anchors.py` — locates values by stable semantic anchors (label text, microformats, roles).
@@ -37,8 +39,8 @@ config ─▶ fetch(httpx) ─▶ Source.fetch() ─▶ Observation ─▶ check
 
 ## Design principles
 
-- **One boundary to the outside world.** Every fetch goes through `fetch.py`; every site's quirks live in its `sources/` module. This keeps the core testable (mock the transport) and the failure handling uniform.
-- **Fetch once, then assert.** A page is fetched a single time into an `Observation`; checks compare fields of that observation to facts. Checks never fetch.
+- **One boundary to the outside world.** Every HTTP fetch goes through `fetch.py` (and certificate reads through `tls.py`); every monitored page's quirks live in its `sources/` module. This keeps the core testable (mock the transport) and the failure handling uniform.
+- **Fetch once, then assert.** A page is fetched a single time into an `Observation`; checks compare fields of that observation to facts. Page checks never fetch; only the domain probes do (see [Checks.md](Checks.md#checks-that-arent-about-a-page-domains-and-certificates)).
 - **Honest degradation.** Extraction reports _that it failed to read_ (`STRUCTURE_CHANGED` / `PARSE_ERROR` / `BLOCKED`) rather than guessing. The only status that claims the world is wrong is `MISMATCH`, and only when a value was genuinely read. See [Extraction.md](Extraction.md).
 - **Structured data corroborates; it does not decide.** JSON-LD is convenient but often stale. Visible text is authoritative.
 - **Quiet until something changes.** Alerts fire on state transitions after a small consecutive-failure threshold, so a transient blip or a long-known issue doesn't spam.

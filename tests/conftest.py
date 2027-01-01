@@ -20,6 +20,24 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
+@pytest.fixture(autouse=True)
+def _no_live_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail any non-integration test that opens a real connection (e.g. an unfaked TLS probe).
+
+    ``pytest.fail`` raises a ``BaseException``, which the run loop's crash handling
+    can't turn into a check result.
+    """
+    if request.node.get_closest_marker("integration"):
+        return
+
+    def refuse(address: tuple[str, int], *_args: object, **_kwargs: object) -> None:
+        pytest.fail(
+            f"test tried a live connection to {address}; pass transport=/fetch_certificate="
+        )
+
+    monkeypatch.setattr("socket.create_connection", refuse)
+
+
 def load_fixture(name: str) -> str:
     """Return the text of a committed fixture under ``tests/fixtures/``."""
     return (FIXTURES_DIR / name).read_text(encoding="utf-8")

@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 import httpx
 import pytest
 
+from webwatch import tls
 from webwatch.facts import load_facts
+from webwatch.fetch import FetchError
 from webwatch.result import CheckStatus
 from webwatch.run import run_checks
 
@@ -21,6 +23,7 @@ APPLE_MAPS = (FIXTURES / "apple_maps_2026-09-26.html").read_text(encoding="utf-8
 GOOGLE_MAPS = (FIXTURES / "google_maps_2026-09-28.json").read_text(encoding="utf-8")
 DONATE = (FIXTURES / "theflip_museum_donate_2026-10-15.html").read_text(encoding="utf-8")
 SQUARE = (FIXTURES / "square_donation_2026-10-15.html").read_text(encoding="utf-8")
+RDAP = (FIXTURES / "rdap_theflip_museum_2027-01-01.json").read_text(encoding="utf-8")
 FACTS = load_facts("facts.yaml")
 # Pinned to the fixtures' capture date so the expired-events check is deterministic
 # (the listed events — Jun 27, Jul 4, Jul 11 — are all upcoming as of this date).
@@ -35,6 +38,10 @@ def _router(*, apple_maps: str = APPLE_MAPS) -> httpx.MockTransport:
             return httpx.Response(
                 200, text=GOOGLE_MAPS, headers={"content-type": "application/json"}
             )
+        if request.url.host == "rdap.nic.museum":
+            return httpx.Response(200, text=RDAP, headers={"content-type": "application/rdap+json"})
+        if request.url.host == "theflip.museum" or str(request.url) == "http://www.theflip.museum/":
+            return httpx.Response(301, headers={"location": "https://www.theflip.museum/"})
         if request.url.host == "maps.apple.com":
             html = apple_maps
         elif request.url.host == "checkout.square.site":
@@ -50,6 +57,10 @@ def _router(*, apple_maps: str = APPLE_MAPS) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+def _good_certificate(_host: str) -> tls.Certificate:
+    return tls.ValidCertificate(NOW + dt.timedelta(days=60))
+
+
 @pytest.fixture(autouse=True)
 def _google_places_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("webwatch.config.GOOGLE_PLACES_API_KEY", secrets.token_hex(16))
@@ -58,7 +69,7 @@ def _google_places_key(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_all_checks_ok_against_fixtures() -> None:
     from webwatch.result import EXIT_OK, exit_code
 
-    results = run_checks(FACTS, transport=_router(), now=NOW)
+    results = run_checks(FACTS, transport=_router(), now=NOW, fetch_certificate=_good_certificate)
     # Field checks, the recurring-event rule, AND the expired-events check all pass.
     assert all(r.status is CheckStatus.OK for r in results), [
         (r.site, r.name, r.status) for r in results if r.status is not CheckStatus.OK
@@ -70,6 +81,7 @@ def test_all_checks_ok_against_fixtures() -> None:
         "google_maps",
         "theflip_museum_donate",
         "square_donation",
+        "domains",
     }
     assert any(r.name == "weekly-repair-day" for r in results)
     assert any(r.name == "expired_events" for r in results)
@@ -82,7 +94,12 @@ def test_fetch_error_yields_one_fetch_error_per_check(monkeypatch: pytest.Monkey
     def boom(_req: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down")
 
-    results = run_checks(FACTS, transport=httpx.MockTransport(boom))
+    def no_certificate(_host: str) -> tls.Certificate:
+        raise FetchError("down")
+
+    results = run_checks(
+        FACTS, transport=httpx.MockTransport(boom), fetch_certificate=no_certificate
+    )
     assert results
     assert all(r.status is CheckStatus.FETCH_ERROR for r in results)
 
@@ -130,7 +147,7 @@ def test_one_crashing_check_does_not_kill_the_run(monkeypatch: pytest.MonkeyPatc
         raise AttributeError("the page changed drastically")
 
     monkeypatch.setattr(run_module, "check_expired_events", boom)
-    results = run_checks(FACTS, transport=_router(), now=NOW)
+    results = run_checks(FACTS, transport=_router(), now=NOW, fetch_certificate=_good_certificate)
 
     expired = [r for r in results if r.name == "expired_events"]
     assert expired and all(r.status is CheckStatus.STRUCTURE_CHANGED for r in expired)
@@ -234,3 +251,13 @@ def test_holiday_fetch_error_fans_out_per_name(monkeypatch: pytest.MonkeyPatch) 
 def test_sources_without_holiday_hours_report_none() -> None:
     results = run_checks(FACTS, site="apple_maps", transport=_router(), now=NOW)
     assert not _holiday(results)
+
+
+def test_crashing_domain_check_is_structure_changed() -> None:
+    def boom(_host: str) -> tls.Certificate:
+        raise RuntimeError("bug")
+
+    results = run_checks(
+        FACTS, fact="certificate.theflip.museum", transport=_router(), fetch_certificate=boom
+    )
+    assert [r.status for r in results] == [CheckStatus.STRUCTURE_CHANGED]
