@@ -17,7 +17,7 @@ import click
 from webwatch import __version__, config, domains
 from webwatch import facts as facts_module
 from webwatch.checks import registry as checks_registry
-from webwatch.facts import FactsError
+from webwatch.facts import Facts, FactsError
 from webwatch.holiday_hours import check_names as holiday_check_names
 from webwatch.notify.email import EmailContent, render_digest, render_email, send_from_config
 from webwatch.report import render_json, render_matrix, render_text
@@ -32,6 +32,14 @@ from webwatch.state import (
     mark_notified,
     save_state,
 )
+
+
+def _load_facts_or_fail() -> Facts:
+    """Load ``facts.yaml``, turning a bad file into a clean CLI error."""
+    try:
+        return facts_module.load_facts()
+    except FactsError as err:
+        raise click.ClickException(str(err)) from err
 
 
 @click.group()
@@ -57,7 +65,8 @@ def cli() -> None:
     "today",
     type=click.DateTime(formats=["%Y-%m-%d"]),
     default=None,
-    help="Judge date-dependent checks (holiday hours, expired events, expiring domains and certificates) as of this date.",
+    help="Judge date-dependent checks (holiday hours, expired events, expiring domains "
+    "and certificates) as of this date.",
 )
 def check(
     site: str | None,
@@ -72,10 +81,7 @@ def check(
     (could not read/fetch). See ``webwatch.result``. ``--today`` previews what the
     live pages would be judged as on another date (e.g. the day after a holiday).
     """
-    try:
-        facts = facts_module.load_facts()
-    except FactsError as err:
-        raise click.ClickException(str(err)) from err
+    facts = _load_facts_or_fail()
 
     now = None
     if today is not None:
@@ -90,10 +96,7 @@ def check(
 @cli.command(name="list")
 def list_checks() -> None:
     """List the registered sites and their checks."""
-    try:
-        facts = facts_module.load_facts()
-    except FactsError as err:
-        raise click.ClickException(str(err)) from err
+    facts = _load_facts_or_fail()
 
     register_builtins()
     for source in sources_registry.all_sources():
@@ -114,10 +117,7 @@ def list_checks() -> None:
 @click.option("--validate", is_flag=True, help="Validate the facts file and exit.")
 def facts(validate: bool) -> None:
     """Show or validate the loaded facts.yaml and rules."""
-    try:
-        loaded = facts_module.load_facts()
-    except FactsError as err:
-        raise click.ClickException(str(err)) from err
+    loaded = _load_facts_or_fail()
 
     if validate:
         click.echo(
@@ -174,10 +174,7 @@ def notify(dry_run: bool | None, send_test: bool) -> None:
             raise click.ClickException(f"failed to send test email: {err}") from err
         return
 
-    try:
-        facts = facts_module.load_facts()
-    except FactsError as err:
-        raise click.ClickException(str(err)) from err
+    facts = _load_facts_or_fail()
 
     results = run_checks(facts)
     click.echo(render_text(results))

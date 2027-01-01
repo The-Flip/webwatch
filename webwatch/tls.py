@@ -3,13 +3,13 @@
 :mod:`webwatch.fetch` owns HTTP; this module owns the bare TLS handshake needed to
 learn *when* a certificate expires, which an HTTP response doesn't tell us. The
 handshake is fully verified against the same trust store page fetches use, so a
-certificate we accept is one a visitor's browser would accept.
+certificate we accept is one a visitor's browser would accept, revocation aside.
 
 Honest classification: a failure that is definitely the certificate's fault
 (expired, wrong hostname, ...) is an answer, :class:`InvalidCertificate`. A failure
 that could equally be ours (network, or an untrusted chain when our own CA bundle may
-be stale) raises :class:`~webwatch.fetch.FetchError`. Revocation is *not* checked:
-the standard library doesn't do it.
+be stale) raises :class:`~webwatch.fetch.FetchError`. Revocation is *not*
+checked: the standard library doesn't do it.
 """
 
 from __future__ import annotations

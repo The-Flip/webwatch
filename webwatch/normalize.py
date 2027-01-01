@@ -145,14 +145,16 @@ def exact_url(value: str) -> str:
 
     Unlike :func:`url`, ``www.`` and every query parameter are significant: a bare
     domain that fails to redirect to its ``www.`` form must not compare equal to it.
-    Only scheme/host case, a trailing ``/``, and the fragment are ignored. Raises
+    Only scheme/host case, an explicit default port (HTTP clients drop it), a
+    trailing ``/``, and the fragment are ignored. Raises
     ``ValueError`` for anything without a scheme and host.
     """
     parts = urlsplit(value.strip())
     if not parts.scheme or not parts.netloc:
         raise ValueError(f"not an absolute URL: {value!r}")
-    path = parts.path.rstrip("/")
-    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), path, parts.query, ""))
+    scheme = parts.scheme.lower()
+    host = parts.netloc.lower().removesuffix({"http": ":80", "https": ":443"}.get(scheme, ""))
+    return urlunsplit((scheme, host, parts.path.rstrip("/"), parts.query, ""))
 
 
 def week_hours(windows: dict[str, list[str]]) -> dict[str, str]:

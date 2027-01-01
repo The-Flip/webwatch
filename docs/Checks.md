@@ -72,7 +72,7 @@ Google and Apple Maps also publish holiday ("special") hours, but only 7 days ah
 
 ## Checks that aren't about a page (domains and certificates)
 
-`webwatch/domains.py` checks the domain registration, redirects, and certificates. These are independent probes, not facts read from one page, so they aren't a `Source`. `domain_checks(facts)` returns each check by name, and `run.py` runs them one at a time, so one unreachable host doesn't hide the rest. The clock and the certificate reader are injected through `Probes`. To cover another hostname or address, just add it to `facts.yaml` (see [Facts.md](Facts.md#domains)).
+`webwatch/domains.py` checks the domain registration, redirects, and certificates. These are independent probes, not facts read from one page, so they aren't a `Source`. `domain_checks(facts)` returns each check by name, and `run.py` runs them one at a time, so one unreachable host doesn't hide the rest. The clock and the certificate reader are injected through `Probes`. To cover another hostname or address, add it to `facts.yaml` (see [Facts.md](Facts.md#domains)) and to the list of expected checks in `tests/test_domains.py`, which guards against one being dropped by accident.
 
 Compare redirect destinations with `normalize.exact_url`, never `normalize.url`, which drops `www.` and would pass a bare domain that doesn't redirect.
 
@@ -80,4 +80,4 @@ Compare redirect destinations with `normalize.exact_url`, never `normalize.url`,
 
 - Don't anchor on positional CSS paths (`div:nth-child(3) > span`). Anchor on labels, microformats, roles, or structured data.
 - Don't let a missing element become a silent `None` that flows into a comparison — that is how false alarms and silent misses are born.
-- Don't fetch inside a check. Don't compare with raw `==`. Don't trust JSON-LD over visible text.
+- Don't fetch inside a page check (the domain probes above are the exception). Don't compare with raw `==`. Don't trust JSON-LD over visible text.

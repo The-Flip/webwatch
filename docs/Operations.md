@@ -32,11 +32,15 @@ The website's holiday-hours checks follow the museum's posting policy (see
 
 ## When a domain check alerts
 
-- **`certificate.<host>`:** certificates renew automatically well before our 14-day limit, so an
-  alert means renewal is broken. `theflip.museum` is an Amazon certificate (AWS Certificate Manager,
-  us-east-1, served by CloudFront): check its renewal status and that its validation CNAME is still in
-  DNS. `www` is hosted on Railway: check the custom domain's status there. For `juice` and `flipfix`,
-  check the custom domain with whichever host serves them.
+- **`certificate.<host>`, expired or expiring:** certificates renew automatically well before our
+  14-day limit, so renewal is broken. `theflip.museum` is an Amazon certificate (AWS Certificate
+  Manager, us-east-1, served by CloudFront): check its renewal status and that its validation CNAME is
+  still in DNS. `www` is hosted on Railway: check the custom domain's status there. For `juice` and
+  `flipfix`, check the custom domain with whichever host serves them.
+- **`certificate.<host>`, any other `MISMATCH`** (wrong hostname, self-signed, not valid yet): the host
+  is serving the wrong certificate. Check its custom domain setup.
+- **`certificate.<host>`, `FETCH_ERROR`:** check that the host is up. If it is, either it isn't sending
+  its full certificate chain or the CA bundle on our machine is out of date.
 - **`redirect.<url>`:** the message says where visitors end up. If it is a `FETCH_ERROR` naming a
   certificate, fix the certificate first.
 - **`domain_registration`:** renew with the registrar (Marcaria). If it says the registry extended the

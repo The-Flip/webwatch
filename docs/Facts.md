@@ -117,7 +117,7 @@ Every part is optional; leave one out to stop checking it. Unknown keys and malf
 
 - **Just auto-renewed.** When a domain reaches its expiry date, the registry extends it before anyone has paid. During that period `domain_registration` is `PARSE_ERROR`, asking you to confirm the renewal was paid.
 - **Untrusted certificate chain.** This is `FETCH_ERROR`, because our own CA bundle could be the cause.
-- **Bad certificate on a redirect.** The redirect check reports `FETCH_ERROR` too, since visitors can't get through.
+- **Redirects that don't finish.** A bad certificate along the way, or an HTTP error from the final page, is `FETCH_ERROR`. A challenge page anywhere but `organization.url` is `BLOCKED`.
 - **Not checked:** certificate revocation.
 
 ## Dynamic rules

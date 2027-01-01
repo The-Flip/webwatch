@@ -39,8 +39,8 @@ config ─▶ fetch(httpx) ─▶ Source.fetch() ─▶ Observation ─▶ check
 
 ## Design principles
 
-- **One boundary to the outside world.** Every HTTP fetch goes through `fetch.py` (and certificate reads through `tls.py`); every site's quirks live in its `sources/` module. This keeps the core testable (mock the transport) and the failure handling uniform.
-- **Fetch once, then assert.** A page is fetched a single time into an `Observation`; checks compare fields of that observation to facts. Checks never fetch.
+- **One boundary to the outside world.** Every HTTP fetch goes through `fetch.py` (and certificate reads through `tls.py`); every monitored page's quirks live in its `sources/` module. This keeps the core testable (mock the transport) and the failure handling uniform.
+- **Fetch once, then assert.** A page is fetched a single time into an `Observation`; checks compare fields of that observation to facts. Page checks never fetch; only the domain probes do (see [Checks.md](Checks.md#checks-that-arent-about-a-page-domains-and-certificates)).
 - **Honest degradation.** Extraction reports _that it failed to read_ (`STRUCTURE_CHANGED` / `PARSE_ERROR` / `BLOCKED`) rather than guessing. The only status that claims the world is wrong is `MISMATCH`, and only when a value was genuinely read. See [Extraction.md](Extraction.md).
 - **Structured data corroborates; it does not decide.** JSON-LD is convenient but often stale. Visible text is authoritative.
 - **Quiet until something changes.** Alerts fire on state transitions after a small consecutive-failure threshold, so a transient blip or a long-known issue doesn't spam.

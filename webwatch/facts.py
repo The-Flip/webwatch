@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -198,6 +199,13 @@ def _require_hostname(value: Any, where: str) -> str:
     return value.strip().lower()
 
 
+def _require_web_url(value: str, where: str) -> None:
+    """Our own malformed URL must fail here, not surface later as the site's fault."""
+    parts = urlsplit(value.strip())
+    if parts.scheme.lower() not in {"http", "https"} or not parts.hostname:
+        raise FactsError(f"{where}: {value!r} is not a full http:// or https:// URL")
+
+
 def _parse_registration(data: Any) -> ExpiryFact | None:
     where = "domains.registration"
     mapping = _require_mapping(data, where)
@@ -218,6 +226,8 @@ def _parse_certificates(data: Any) -> tuple[ExpiryFact, ...]:
     _reject_unknown_keys(mapping, {"hosts", "min_days_left"}, where)
     min_days_left = _parse_min_days_left(mapping, where)
     hosts = _parse_string_list(mapping.get("hosts"), f"{where}.hosts")
+    if not hosts:
+        raise FactsError(f"{where}.hosts is empty; remove {where} to stop checking certificates")
     return tuple(
         ExpiryFact(_require_hostname(host, f"{where}.hosts"), min_days_left) for host in hosts
     )
@@ -228,8 +238,7 @@ def _parse_domains(data: Any) -> Domains:
     _reject_unknown_keys(mapping, {"registration", "redirects", "certificates"}, "domains")
     redirects = _parse_string_list(mapping.get("redirects"), "domains.redirects")
     for url in redirects:
-        if not url.lower().startswith(("http://", "https://")):
-            raise FactsError(f"domains.redirects: {url!r} must start with http:// or https://")
+        _require_web_url(url, "domains.redirects")
     return Domains(
         registration=_parse_registration(mapping.get("registration")),
         redirects=redirects,
@@ -259,11 +268,11 @@ def parse_facts(data: Any) -> Facts:
     if not isinstance(rules_data, list):
         raise FactsError("rules must be a list")
     rules = tuple(_parse_rule(rule, i) for i, rule in enumerate(rules_data))
-    return Facts(
-        organization=_parse_organization(top.get("organization")),
-        domains=_parse_domains(top.get("domains")),
-        rules=rules,
-    )
+    organization = _parse_organization(top.get("organization"))
+    domains = _parse_domains(top.get("domains"))
+    if domains.redirects and not is_blank(organization.url):
+        _require_web_url(organization.url, "organization.url")
+    return Facts(organization=organization, domains=domains, rules=rules)
 
 
 def load_facts(path: str | Path | None = None) -> Facts:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import ssl
 
@@ -75,6 +76,39 @@ def test_persistent_network_failure_raises() -> None:
     with pytest.raises(FetchError, match=r"a\.test failed after 2 attempt"):
         tls.fetch_certificate("a.test", handshake=handshake, max_retries=1, sleep=lambda _s: None)
     assert len(calls) == 2
+
+
+class _FakeConnection:
+    def __init__(self, details: dict[str, str]) -> None:
+        self._details = details
+
+    def getpeercert(self) -> dict[str, str]:
+        return self._details
+
+
+def _serve_certificate(monkeypatch: pytest.MonkeyPatch, details: dict[str, str]) -> None:
+    """Fake the socket and TLS layers beneath the real handshake."""
+
+    class FakeContext:
+        def wrap_socket(self, _raw: object, *, server_hostname: str):
+            assert server_hostname == "a.test"
+            return contextlib.nullcontext(_FakeConnection(details))
+
+    monkeypatch.setattr("socket.create_connection", lambda *_a, **_k: contextlib.nullcontext())
+    monkeypatch.setattr("httpx.create_ssl_context", FakeContext)
+
+
+def test_handshake_reads_the_expiry_as_utc(monkeypatch: pytest.MonkeyPatch) -> None:
+    _serve_certificate(monkeypatch, {"notAfter": "Mar  4 00:50:25 2027 GMT"})
+    assert tls.fetch_certificate("a.test") == tls.ValidCertificate(
+        dt.datetime(2027, 3, 4, 0, 50, 25, tzinfo=dt.UTC)
+    )
+
+
+def test_certificate_without_an_expiry_is_fetch_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    _serve_certificate(monkeypatch, {})
+    with pytest.raises(FetchError, match="no expiry date"):
+        tls.fetch_certificate("a.test")
 
 
 @pytest.mark.integration

@@ -117,7 +117,7 @@ def _check_registration(fact: ExpiryFact, probes: Probes) -> CheckResult:
 
 def _judge_registration(fact: ExpiryFact, record: dict[str, Any], now: dt.datetime) -> CheckResult:
     """Judge a registry record already confirmed to be about our domain."""
-    statuses = _strings(record.get("status"))
+    statuses = _lowercased_strings(record.get("status"))
     if not statuses:
         return _registry_changed("the registry's response has no domain status")
     lapsed = sorted(statuses & _LAPSED_STATUSES)
@@ -172,7 +172,7 @@ def _json_object(text: str) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def _strings(value: Any) -> set[str]:
+def _lowercased_strings(value: Any) -> set[str]:
     """The lowercased strings in a JSON list (empty if it isn't one)."""
     return {v.lower() for v in value if isinstance(v, str)} if isinstance(value, list) else set()
 

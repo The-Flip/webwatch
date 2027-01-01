@@ -1,6 +1,7 @@
 """The single HTTP boundary.
 
-Every network request in webwatch goes through :func:`fetch`. It owns the
+Every HTTP request in webwatch goes through :func:`fetch` (reading a certificate goes
+through :mod:`webwatch.tls`). It owns the
 ``User-Agent``, timeout, retry/backoff for transient errors, per-domain
 politeness delay, and — crucially — *honest* failure classification:
 

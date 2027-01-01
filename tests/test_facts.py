@@ -192,7 +192,14 @@ def test_domains_parse() -> None:
         {"domains": {"certificates": {"hosts": "a.museum", "min_days_left": 14}}},
         {"domains": {"registration": {"min_days_left": 31}}},
         {"domains": {"registration": {"domain": "a.org", "min_days_left": 31}}},
+        {"domains": {"certificates": {"min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": [], "min_days_left": 14}}},
         {"domains": {"redirects": ["a.museum"]}},
+        {"domains": {"redirects": ["http://"]}},
+        {
+            "organization": {"url": "www.a.museum"},
+            "domains": {"redirects": ["http://a.museum/"]},
+        },
         {"domains": []},
     ],
 )

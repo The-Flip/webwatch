@@ -19,7 +19,7 @@ This file provides guidance to AI programming agents when working with code in t
 
 ## Project Overview
 
-**Webwatch** monitors where [The Flip](https://www.theflip.museum/) pinball museum appears on the web — its own site first, and map/listing/event sites over time — and reports when published information is wrong or out of sync. It checks static facts (address, hours) and dynamic ones (events, recurring volunteer days). It is a Python CLI run from cron; there is no web server or database. Related projects live at `../flipfix` (the museum's maintenance-tracking Django app) and `../mailbox` (mailing-list management); this project deliberately mirrors their tooling and conventions.
+**Webwatch** monitors where [The Flip](https://www.theflip.museum/) pinball museum appears on the web — its own site first, and map/listing/event sites over time — and reports when published information is wrong or out of sync. It checks static facts (address, hours) and dynamic ones (events, recurring volunteer days), plus the health of the domain, redirects, and HTTPS certificates. It is a Python CLI run from cron; there is no web server or database. Related projects live at `../flipfix` (the museum's maintenance-tracking Django app) and `../mailbox` (mailing-list management); this project deliberately mirrors their tooling and conventions.
 
 ## Development Persona
 

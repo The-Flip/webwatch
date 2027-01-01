@@ -21,8 +21,8 @@ Handler = Callable[[httpx.Request], httpx.Response]
 
 
 @pytest.fixture(autouse=True)
-def _no_live_tls(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A certificate probe bypasses ``MockTransport``, so stop any that isn't faked.
+def _no_live_network(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail any non-integration test that opens a real connection (e.g. an unfaked TLS probe).
 
     ``pytest.fail`` raises a ``BaseException``, which the run loop's crash handling
     can't turn into a check result.
@@ -30,10 +30,12 @@ def _no_live_tls(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
     if request.node.get_closest_marker("integration"):
         return
 
-    def refuse(address: tuple[str, int], **_kwargs: object) -> None:
-        pytest.fail(f"test tried a live connection to {address}; pass fetch_certificate=")
+    def refuse(address: tuple[str, int], *_args: object, **_kwargs: object) -> None:
+        pytest.fail(
+            f"test tried a live connection to {address}; pass transport=/fetch_certificate="
+        )
 
-    monkeypatch.setattr("webwatch.tls.socket.create_connection", refuse)
+    monkeypatch.setattr("socket.create_connection", refuse)
 
 
 def load_fixture(name: str) -> str:

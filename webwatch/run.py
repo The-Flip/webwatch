@@ -70,10 +70,11 @@ def run_checks(
 ) -> list[CheckResult]:
     """Fetch each (filtered) source once and run its checks against ``facts``.
 
-    ``site`` limits to one source; ``fact`` limits to one check field, rule id,
-    ``expired_events``, ``holiday_hours.*``, or a domain check. ``transport`` and
-    ``fetch_certificate`` are for tests (inject an ``httpx.MockTransport`` and a fake). ``now`` is the reference time for
-    time-dependent checks (defaults to the museum's local now); tests pin it.
+    ``site`` limits to one source (or ``domains``); ``fact`` limits to one check field,
+    rule id, ``expired_events``, ``holiday_hours.*``, or domain check. ``transport`` and
+    ``fetch_certificate`` are for tests (inject an ``httpx.MockTransport`` and a fake).
+    ``now`` is the reference time for time-dependent checks (defaults to the museum's
+    local now); tests pin it.
     """
     register_builtins()
     if now is None:

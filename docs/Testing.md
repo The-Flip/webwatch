@@ -26,6 +26,9 @@ Certificate checks don't use an HTTP transport. Pass `fetch_certificate=` to `ru
 - **Do not commit separate "broken" fixtures.** Derive negative cases by mutating the golden HTML in-memory. This avoids fixture bloat and dual-maintenance.
 - An **API-backed source**'s golden fixture is the real JSON response (e.g. `google_maps_2026-09-28.json`), captured with `scripts/capture_fixture.py --source <name>` so the request carries that source's headers and key. Mutate it with `copy.deepcopy` and dict edits instead of BeautifulSoup. See `tests/test_google_maps.py`.
 
+- The registry fixture (`rdap_theflip_museum_*.json`) is `https://rdap.nic.museum/domain/theflip.museum` trimmed to the fields we read plus one nested entity. Refresh it the same way.
+- When the museum deliberately changes a fact, prefer re-capturing the page. If that would disturb date-pinned tests, editing just that value in the fixture is fine; say so in the commit.
+
 ## Prove every status by mutation
 
 For each source/check, prove the full taxonomy from the one golden fixture:

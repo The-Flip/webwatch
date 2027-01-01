@@ -221,6 +221,11 @@ def test_day_hours_with_no_windows_is_unparseable_not_empty(value: object) -> No
         normalize.day_hours(value)
 
 
+def test_exact_url_ignores_only_the_schemes_own_default_port() -> None:
+    assert normalize.exact_url("https://a.test:443/") == normalize.exact_url("https://a.test/")
+    assert normalize.exact_url("https://a.test:80/") != normalize.exact_url("https://a.test/")
+
+
 def test_exact_url_ignores_only_case_slash_and_fragment() -> None:
     assert normalize.exact_url("HTTPS://WWW.TheFlip.museum#top") == normalize.exact_url(
         "https://www.theflip.museum/"
