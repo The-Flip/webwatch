@@ -9,11 +9,12 @@ never a false mismatch).
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Callable
 from zoneinfo import ZoneInfo
 
 import httpx
 
-from webwatch import config, rules
+from webwatch import config, domains, rules, tls
 from webwatch.checks import registry as checks_registry
 from webwatch.checks.base import fetch_error_results
 from webwatch.checks.registry import PrerequisiteGate
@@ -65,12 +66,13 @@ def run_checks(
     fact: str | None = None,
     transport: httpx.BaseTransport | None = None,
     now: dt.datetime | None = None,
+    fetch_certificate: Callable[[str], tls.Certificate] | None = None,
 ) -> list[CheckResult]:
     """Fetch each (filtered) source once and run its checks against ``facts``.
 
     ``site`` limits to one source; ``fact`` limits to one check field, rule id,
-    ``expired_events``, or ``holiday_hours.*`` check. ``transport`` is for tests
-    (inject an ``httpx.MockTransport``). ``now`` is the reference time for
+    ``expired_events``, ``holiday_hours.*``, or a domain check. ``transport`` and
+    ``fetch_certificate`` are for tests (inject an ``httpx.MockTransport`` and a fake). ``now`` is the reference time for
     time-dependent checks (defaults to the museum's local now); tests pin it.
     """
     register_builtins()
@@ -146,6 +148,28 @@ def run_checks(
                 )
             )
 
+    if site is None or site == domains.SITE:
+        probes = domains.Probes(
+            now=now,
+            fetch_certificate=fetch_certificate or tls.fetch_certificate,
+            transport=transport,
+        )
+        results.extend(_domain_results(facts, probes, fact=fact))
+    return results
+
+
+def _domain_results(facts: Facts, probes: domains.Probes, *, fact: str | None) -> list[CheckResult]:
+    """Run each domain check on its own, so one unreachable host can't hide the others."""
+    results: list[CheckResult] = []
+    for name, check in domains.domain_checks(facts).items():
+        if fact is not None and name != fact:
+            continue
+        try:
+            results.append(check(probes))
+        except FetchError as err:
+            results.extend(fetch_error_results(domains.SITE, [name], str(err)))
+        except Exception as err:
+            results.append(_crashed(domains.SITE, name, err))
     return results
 
 

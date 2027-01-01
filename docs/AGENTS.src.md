@@ -210,6 +210,8 @@ webwatch/                   # repo root (distribution & command are named "webwa
 │   ├── cli.py              # Click CLI — entry point for the `webwatch` command
 │   ├── config.py           # Environment-backed settings — the only reader of env vars
 │   ├── fetch.py            # The single HTTP boundary (retry/backoff, UA, politeness)
+│   ├── tls.py              # Reads HTTPS certificates (the one non-HTTP boundary)
+│   ├── domains.py          # Domain registration, redirect, and certificate checks
 │   ├── facts.py            # Load + validate facts.yaml
 │   ├── rules.py            # Evaluate dynamic rules (clock injected for testability)
 │   ├── expiry.py           # Expired-events check (clock injected)
@@ -240,7 +242,7 @@ Always follow these rules (full detail in [`docs/Python.md`](docs/Python.md)):
 - **Secrets**: never hardcode keys, passwords, or tokens.
   - Read them from the environment via `python-decouple` (see `webwatch/config.py`).
   - When tests need secrets, generate them dynamically (`secrets.token_hex(16)`) to avoid tripping the `detect-secrets` hook.
-- **One fetch boundary**: all HTTP goes through `webwatch/fetch.py`. Fetch a page once per source; don't re-fetch per fact.
+- **One fetch boundary**: all HTTP goes through `webwatch/fetch.py` (certificate reads go through `webwatch/tls.py`). Fetch a page once per source; don't re-fetch per fact.
 - **Honest extraction**: keep `MISMATCH` distinct from the checker conditions; never guess a value or pass on an empty extraction. Compare through `normalize.py`, not raw strings.
 - **Notification safety**: notifications must be dry-run-able and fire on state transition (after N consecutive failures), never on every run. Never deliver to a live recipient while testing.
 - **Use mixins, not non-cooperative base classes**: for shared behavior, prefer mixins that call `super()`.

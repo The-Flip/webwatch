@@ -20,6 +20,22 @@ FIXTURES_DIR = Path(__file__).parent / "fixtures"
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
+@pytest.fixture(autouse=True)
+def _no_live_tls(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A certificate probe bypasses ``MockTransport``, so stop any that isn't faked.
+
+    ``pytest.fail`` raises a ``BaseException``, which the run loop's crash handling
+    can't turn into a check result.
+    """
+    if request.node.get_closest_marker("integration"):
+        return
+
+    def refuse(address: tuple[str, int], **_kwargs: object) -> None:
+        pytest.fail(f"test tried a live connection to {address}; pass fetch_certificate=")
+
+    monkeypatch.setattr("webwatch.tls.socket.create_connection", refuse)
+
+
 def load_fixture(name: str) -> str:
     """Return the text of a committed fixture under ``tests/fixtures/``."""
     return (FIXTURES_DIR / name).read_text(encoding="utf-8")

@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import click
 
-from webwatch import __version__, config
+from webwatch import __version__, config, domains
 from webwatch import facts as facts_module
 from webwatch.checks import registry as checks_registry
 from webwatch.facts import FactsError
@@ -57,7 +57,7 @@ def cli() -> None:
     "today",
     type=click.DateTime(formats=["%Y-%m-%d"]),
     default=None,
-    help="Judge date-dependent checks (holiday hours, expired events) as of this date.",
+    help="Judge date-dependent checks (holiday hours, expired events, expiring domains and certificates) as of this date.",
 )
 def check(
     site: str | None,
@@ -90,18 +90,24 @@ def check(
 @cli.command(name="list")
 def list_checks() -> None:
     """List the registered sites and their checks."""
+    try:
+        facts = facts_module.load_facts()
+    except FactsError as err:
+        raise click.ClickException(str(err)) from err
+
     register_builtins()
-    sources = sources_registry.all_sources()
-    if not sources:
-        click.echo("No sources registered.")
-        return
-    for source in sources:
+    for source in sources_registry.all_sources():
         click.echo(f"{source.name}  ({source.url})")
         for check_spec in checks_registry.checks_for(source.name):
             click.echo(f"  - {check_spec.field}")
         if source.provides_holiday_hours:
             for name in holiday_check_names(dated=source.holiday_hours_dated):
                 click.echo(f"  - {name}")
+    domain_check_names = list(domains.domain_checks(facts))
+    if domain_check_names:
+        click.echo(f"{domains.SITE}  (registration, redirects, and certificates)")
+        for name in domain_check_names:
+            click.echo(f"  - {name}")
 
 
 @cli.command()
@@ -226,6 +232,7 @@ def digest(dry_run: bool | None, only_problems: bool) -> None:
 
     register_builtins()
     site_labels = {source.name: source.display_name for source in sources_registry.all_sources()}
+    site_labels[domains.SITE] = domains.LABEL
     matrix = render_matrix(latest_statuses(state), site_labels) if state else ""
     content = render_digest(open_problems, total=len(state), matrix=matrix)
     resolved_dry_run = config.EMAIL_DRY_RUN if dry_run is None else dry_run

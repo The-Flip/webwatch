@@ -17,6 +17,8 @@ def test_serves_fixture(serve_html):
 
 The `conftest.py` helpers — `load_fixture(name)`, `serve_html(html)`, and `make_transport(handler)` — cover the common cases. Mock at the transport, not by patching `httpx` internals.
 
+Certificate checks don't use an HTTP transport. Pass `fetch_certificate=` to `run_checks` with a fake; `conftest.py` fails any test that tries a live TLS connection.
+
 ## Fixtures: one golden snapshot per source
 
 - Commit **one** real HTML snapshot per source under `tests/fixtures/` (dated, e.g. `theflip_museum_2026-06-23.html`). This is the page as it actually looked.

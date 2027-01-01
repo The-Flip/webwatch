@@ -78,6 +78,8 @@ _CELL = {
     CheckStatus.SKIPPED: "skipped",
 }
 _NOT_CHECKED = "·"
+# Families of checks (``hours.<day>``, ``certificate.<host>``, ...) that share one row.
+_GROUPED_ROWS = ("hours", "holiday_hours", "redirect", "certificate")
 # Identity and contact first; anything unlisted (rules, event checks) follows in
 # the order first seen.
 _ROW_ORDER = (
@@ -96,12 +98,9 @@ _ROW_ORDER = (
 
 
 def _row(check_name: str) -> str:
-    """The table row a check belongs to; ``hours.<day>`` and ``holiday_hours.*`` collapse."""
-    if check_name.startswith("hours."):
-        return "hours"
-    if check_name.startswith("holiday_hours."):
-        return "holiday_hours"
-    return check_name
+    """The table row a check belongs to; families in ``_GROUPED_ROWS`` collapse."""
+    family = check_name.partition(".")[0]
+    return family if family in _GROUPED_ROWS else check_name
 
 
 def _ordered_sites(checked: set[str], site_labels: dict[str, str]) -> list[str]:
@@ -144,8 +143,8 @@ def render_matrix(statuses: dict[tuple[str, str], CheckStatus], site_labels: dic
     Unlike the reports above, this renders persisted state (the latest status of
     every tracked check, from ``state.latest_statuses``), not a single run.
     ``site_labels`` gives the column headings, in column order. A grouped row
-    (hours) shows its worst day. ``·`` means no result for that check on that site
-    — the site doesn't check it, or hasn't reported it yet.
+    (hours, certificates, ...) shows its worst member. ``·`` means no result for that
+    check on that site — the site doesn't check it, or hasn't reported it yet.
     """
     sites = _ordered_sites({site for site, _ in statuses}, site_labels)
     rows = _ordered_rows([check for _, check in statuses])

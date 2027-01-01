@@ -156,3 +156,46 @@ def test_holiday_hours_must_be_a_mapping() -> None:
 def test_holiday_hours_with_no_windows_raise() -> None:
     with pytest.raises(FactsError, match="thanksgiving"):
         _holiday_facts({"thanksgiving": ", ,"})
+
+
+# --- domains ------------------------------------------------------------------------
+
+
+def test_domains_parse() -> None:
+    domains = parse_facts(
+        {
+            "domains": {
+                "registration": {"domain": "A.museum", "min_days_left": 31},
+                "redirects": ["http://a.museum/"],
+                "certificates": {"hosts": ["a.museum", "b.a.museum"], "min_days_left": 14},
+            }
+        }
+    ).domains
+    assert domains.registration == facts.ExpiryFact("a.museum", 31)
+    assert domains.redirects == ("http://a.museum/",)
+    assert domains.certificates == (
+        facts.ExpiryFact("a.museum", 14),
+        facts.ExpiryFact("b.a.museum", 14),
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"domain": {}},  # misspelled top-level section
+        {"domains": {"certificate": {}}},
+        {"domains": {"certificates": {"host": ["a.museum"], "min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"]}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"], "min_days_left": 0}}},
+        {"domains": {"certificates": {"hosts": ["a.museum"], "min_days_left": True}}},
+        {"domains": {"certificates": {"hosts": ["https://a.museum/"], "min_days_left": 14}}},
+        {"domains": {"certificates": {"hosts": "a.museum", "min_days_left": 14}}},
+        {"domains": {"registration": {"min_days_left": 31}}},
+        {"domains": {"registration": {"domain": "a.org", "min_days_left": 31}}},
+        {"domains": {"redirects": ["a.museum"]}},
+        {"domains": []},
+    ],
+)
+def test_bad_domains_raise(bad: dict) -> None:
+    with pytest.raises(FactsError):
+        parse_facts(bad)

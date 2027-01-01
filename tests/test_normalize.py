@@ -219,3 +219,27 @@ def test_day_hours_with_no_windows_is_unparseable_not_empty(value: object) -> No
     # "No hours at all" is not a value: it must never compare as a MISMATCH.
     with pytest.raises(ValueError):
         normalize.day_hours(value)
+
+
+def test_exact_url_ignores_only_case_slash_and_fragment() -> None:
+    assert normalize.exact_url("HTTPS://WWW.TheFlip.museum#top") == normalize.exact_url(
+        "https://www.theflip.museum/"
+    )
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "https://theflip.museum/",  # normalize.url would call this one equal
+        "http://www.theflip.museum/",
+        "https://www.theflip.museum/visit",
+        "https://www.theflip.museum/?utm_source=x",
+    ],
+)
+def test_exact_url_differences(other: str) -> None:
+    assert normalize.exact_url(other) != normalize.exact_url("https://www.theflip.museum/")
+
+
+def test_exact_url_rejects_relative() -> None:
+    with pytest.raises(ValueError):
+        normalize.exact_url("www.theflip.museum")

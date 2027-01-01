@@ -8,6 +8,7 @@ to ``SKIPPED`` rather than asserting against a blank. See ``docs/Facts.md``.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -60,12 +61,30 @@ class Rule:
 
 
 @dataclass(frozen=True, slots=True)
+class ExpiryFact:
+    """A hostname or domain whose certificate/registration must not be close to expiring."""
+
+    host: str
+    min_days_left: int
+
+
+@dataclass(frozen=True, slots=True)
+class Domains:
+    registration: ExpiryFact | None = None
+    #: addresses that must all lead visitors to ``organization.url``
+    redirects: tuple[str, ...] = ()
+    certificates: tuple[ExpiryFact, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class Facts:
     organization: Organization = field(default_factory=Organization)
+    domains: Domains = field(default_factory=Domains)
     rules: tuple[Rule, ...] = ()
 
 
 _RULE_RESERVED = {"id", "type", "description", "enabled"}
+_HOSTNAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
 
 
 def is_blank(value: Any) -> bool:
@@ -149,6 +168,75 @@ def _parse_organization(data: Any) -> Organization:
     )
 
 
+def _reject_unknown_keys(mapping: dict[str, Any], known: set[str], where: str) -> None:
+    """A misspelled section would otherwise silently switch its checks off."""
+    unknown = sorted(str(key) for key in mapping if key not in known)
+    if unknown:
+        raise FactsError(
+            f"{where}: unknown key(s) {', '.join(unknown)} (known: {', '.join(sorted(known))})"
+        )
+
+
+def _parse_string_list(data: Any, where: str) -> tuple[str, ...]:
+    if data is None:
+        return ()
+    if not isinstance(data, list) or not all(isinstance(v, str) and v.strip() for v in data):
+        raise FactsError(f"{where} must be a list of non-empty strings")
+    return tuple(v.strip() for v in data)
+
+
+def _parse_min_days_left(mapping: dict[str, Any], where: str) -> int:
+    days = mapping.get("min_days_left")
+    if not isinstance(days, int) or isinstance(days, bool) or days <= 0:
+        raise FactsError(f"{where}.min_days_left must be a positive whole number, got {days!r}")
+    return days
+
+
+def _require_hostname(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not _HOSTNAME.fullmatch(value.strip().lower()):
+        raise FactsError(f"{where}: {value!r} is not a hostname (no scheme, port, or path)")
+    return value.strip().lower()
+
+
+def _parse_registration(data: Any) -> ExpiryFact | None:
+    where = "domains.registration"
+    mapping = _require_mapping(data, where)
+    if not mapping:
+        return None
+    _reject_unknown_keys(mapping, {"domain", "min_days_left"}, where)
+    domain = _require_hostname(mapping.get("domain"), f"{where}.domain")
+    if not domain.endswith(".museum"):
+        raise FactsError(f"{where}.domain: only .museum domains can be looked up, got {domain!r}")
+    return ExpiryFact(domain, _parse_min_days_left(mapping, where))
+
+
+def _parse_certificates(data: Any) -> tuple[ExpiryFact, ...]:
+    where = "domains.certificates"
+    mapping = _require_mapping(data, where)
+    if not mapping:
+        return ()
+    _reject_unknown_keys(mapping, {"hosts", "min_days_left"}, where)
+    min_days_left = _parse_min_days_left(mapping, where)
+    hosts = _parse_string_list(mapping.get("hosts"), f"{where}.hosts")
+    return tuple(
+        ExpiryFact(_require_hostname(host, f"{where}.hosts"), min_days_left) for host in hosts
+    )
+
+
+def _parse_domains(data: Any) -> Domains:
+    mapping = _require_mapping(data, "domains")
+    _reject_unknown_keys(mapping, {"registration", "redirects", "certificates"}, "domains")
+    redirects = _parse_string_list(mapping.get("redirects"), "domains.redirects")
+    for url in redirects:
+        if not url.lower().startswith(("http://", "https://")):
+            raise FactsError(f"domains.redirects: {url!r} must start with http:// or https://")
+    return Domains(
+        registration=_parse_registration(mapping.get("registration")),
+        redirects=redirects,
+        certificates=_parse_certificates(mapping.get("certificates")),
+    )
+
+
 def _parse_rule(data: Any, index: int) -> Rule:
     mapping = _require_mapping(data, f"rules[{index}]")
     if "id" not in mapping or "type" not in mapping:
@@ -166,11 +254,16 @@ def _parse_rule(data: Any, index: int) -> Rule:
 def parse_facts(data: Any) -> Facts:
     """Build :class:`Facts` from already-loaded YAML data (no I/O)."""
     top = _require_mapping(data, "facts")
+    _reject_unknown_keys(top, {"organization", "domains", "rules"}, "facts")
     rules_data = top.get("rules") or []
     if not isinstance(rules_data, list):
         raise FactsError("rules must be a list")
     rules = tuple(_parse_rule(rule, i) for i, rule in enumerate(rules_data))
-    return Facts(organization=_parse_organization(top.get("organization")), rules=rules)
+    return Facts(
+        organization=_parse_organization(top.get("organization")),
+        domains=_parse_domains(top.get("domains")),
+        rules=rules,
+    )
 
 
 def load_facts(path: str | Path | None = None) -> Facts:

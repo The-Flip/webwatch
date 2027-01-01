@@ -274,3 +274,24 @@ def test_check_without_today_uses_the_real_clock(monkeypatch: pytest.MonkeyPatch
     )
     CliRunner().invoke(cli, ["check"])
     assert seen["now"] is None
+
+
+def test_list_shows_domain_checks() -> None:
+    result = CliRunner().invoke(cli, ["list"])
+    assert "domain_registration" in result.output
+    assert "certificate.juice.theflip.museum" in result.output
+
+
+def test_digest_labels_and_groups_domain_checks(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    _seed_state(
+        monkeypatch,
+        tmp_path,
+        {
+            "domains\tcertificate.a.test": CheckState(status="ok"),
+            "domains\tcertificate.b.test": CheckState(status="mismatch", alerting=True),
+        },
+    )
+    output = CliRunner().invoke(cli, ["digest"]).output
+    assert "Domains" in output
+    rows = [line.split() for line in output.splitlines() if line.startswith("certificate")]
+    assert rows == [["certificate", "MISMATCH"]]

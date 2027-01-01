@@ -8,6 +8,8 @@ webwatch/                   # repo root (distribution & command are named "webwa
 │   ├── cli.py              # Click CLI — entry point for the `webwatch` command
 │   ├── config.py           # Environment-backed settings — the only reader of env vars
 │   ├── fetch.py            # The single HTTP boundary (retry/backoff, UA, politeness)
+│   ├── tls.py              # Reads HTTPS certificates (the one non-HTTP boundary)
+│   ├── domains.py          # Domain registration, redirect, and certificate checks
 │   ├── facts.py            # Load + validate facts.yaml
 │   ├── rules.py            # Evaluate dynamic rules (clock injected for testability)
 │   ├── expiry.py           # Expired-events check (clock injected)
@@ -59,7 +61,7 @@ webwatch/                   # repo root (distribution & command are named "webwa
 ## Conventions
 
 - **Where code goes**
-  - Anything that makes an HTTP request lives behind `webwatch/fetch.py`. Don't call `httpx` elsewhere.
+  - Anything that makes an HTTP request lives behind `webwatch/fetch.py`. Don't call `httpx` elsewhere. Reading a certificate goes through `webwatch/tls.py`.
   - Site-specific knowledge (URL, anchors, how to read each field) lives in that site's `webwatch/sources/` module — nowhere else.
   - Generic, reusable extraction belongs in `webwatch/extract/`; if two sources need the same trick, lift it here.
   - Comparison/canonicalization lives in `webwatch/normalize.py`. Checks call it; they don't reimplement it.

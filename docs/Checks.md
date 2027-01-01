@@ -70,6 +70,12 @@ Some published facts only make sense relative to the date: holiday hours must be
 
 Google and Apple Maps also publish holiday ("special") hours, but only 7 days ahead. See `docs/plans/holiday-hours-check.md` for the planned follow-up.
 
+## Checks that aren't about a page (domains and certificates)
+
+`webwatch/domains.py` checks the domain registration, redirects, and certificates. These are independent probes, not facts read from one page, so they aren't a `Source`. `domain_checks(facts)` returns each check by name, and `run.py` runs them one at a time, so one unreachable host doesn't hide the rest. The clock and the certificate reader are injected through `Probes`. To cover another hostname or address, just add it to `facts.yaml` (see [Facts.md](Facts.md#domains)).
+
+Compare redirect destinations with `normalize.exact_url`, never `normalize.url`, which drops `www.` and would pass a bare domain that doesn't redirect.
+
 ## Don'ts
 
 - Don't anchor on positional CSS paths (`div:nth-child(3) > span`). Anchor on labels, microformats, roles, or structured data.
