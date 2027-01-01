@@ -65,7 +65,9 @@ def test_ambiguous_trust_failures_are_fetch_errors(code: int) -> None:
 def test_network_failure_is_retried_then_succeeds() -> None:
     handshake, calls = _failing_then(ConnectionRefusedError("down"), VALID)
     slept: list[float] = []
-    certificate = tls.fetch_certificate("a.test", handshake=handshake, sleep=slept.append)
+    certificate = tls.fetch_certificate(
+        "a.test", handshake=handshake, max_retries=1, sleep=slept.append
+    )
     assert certificate == VALID
     assert calls == ["a.test", "a.test"]
     assert slept == [0.5]

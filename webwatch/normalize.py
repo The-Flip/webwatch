@@ -153,7 +153,9 @@ def exact_url(value: str) -> str:
     if not parts.scheme or not parts.netloc:
         raise ValueError(f"not an absolute URL: {value!r}")
     scheme = parts.scheme.lower()
-    host = parts.netloc.lower().removesuffix({"http": ":80", "https": ":443"}.get(scheme, ""))
+    host = parts.netloc.lower()
+    if parts.port is not None and parts.port == {"http": 80, "https": 443}.get(scheme):
+        host = host.rpartition(":")[0]
     return urlunsplit((scheme, host, parts.path.rstrip("/"), parts.query, ""))
 
 

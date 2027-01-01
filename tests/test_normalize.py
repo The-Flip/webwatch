@@ -223,6 +223,8 @@ def test_day_hours_with_no_windows_is_unparseable_not_empty(value: object) -> No
 
 def test_exact_url_ignores_only_the_schemes_own_default_port() -> None:
     assert normalize.exact_url("https://a.test:443/") == normalize.exact_url("https://a.test/")
+    assert normalize.exact_url("https://a.test:0443/") == normalize.exact_url("https://a.test/")
+    assert normalize.exact_url("https://[::1]:443/") == normalize.exact_url("https://[::1]/")
     assert normalize.exact_url("https://a.test:80/") != normalize.exact_url("https://a.test/")
 
 

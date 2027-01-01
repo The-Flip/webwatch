@@ -85,7 +85,9 @@ class Facts:
 
 
 _RULE_RESERVED = {"id", "type", "description", "enabled"}
-_HOSTNAME = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")
+# DNS limits: labels of 1-63 characters that don't start or end with "-", 253 in all.
+_DNS_LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
+_HOSTNAME = re.compile(rf"(?=.{{1,253}}$){_DNS_LABEL}(\.{_DNS_LABEL})+")
 
 
 def is_blank(value: Any) -> bool:
@@ -201,9 +203,14 @@ def _require_hostname(value: Any, where: str) -> str:
 
 def _require_web_url(value: str, where: str) -> None:
     """Our own malformed URL must fail here, not surface later as the site's fault."""
-    parts = urlsplit(value.strip())
+    problem = f"{where}: {value!r} is not a full http:// or https:// URL"
+    try:
+        parts = urlsplit(value.strip())
+        _ = parts.port  # parsed, and so validated, only when read
+    except ValueError as err:
+        raise FactsError(f"{problem}: {err}") from err
     if parts.scheme.lower() not in {"http", "https"} or not parts.hostname:
-        raise FactsError(f"{where}: {value!r} is not a full http:// or https:// URL")
+        raise FactsError(problem)
 
 
 def _parse_registration(data: Any) -> ExpiryFact | None:

@@ -7,6 +7,8 @@ How webwatch runs in production: the cron entry, notifications, state, and exit 
 - **`webwatch check`** — run every check, print the report, set the exit code. Side-effect-free
   (no state, no email). Use it interactively or in CI. `--today YYYY-MM-DD` judges date-dependent
   checks (holiday hours, expired events, expiring domains and certificates) as of that date, e.g. to preview the day after a holiday.
+  Certificates must still pass verification _now_: one that has already expired is reported as expired
+  even for an earlier date.
 - **`webwatch notify`** — the **cron entry point**. Runs the checks, updates run-to-run state, and
   emails when a check _transitions_ (newly fails or recovers). Same exit codes as `check`.
 - **`webwatch digest`** — a standing summary of every check still open, read from the saved state
@@ -43,11 +45,16 @@ The website's holiday-hours checks follow the museum's posting policy (see
   its full certificate chain or the CA bundle on our machine is out of date.
 - **`redirect.<url>`:** the message says where visitors end up. If it is a `FETCH_ERROR` naming a
   certificate, fix the certificate first.
-- **`domain_registration`:** renew with the registrar (Marcaria). If it says the registry extended the
-  domain automatically, confirm the renewal was actually paid.
+- **`domain_registration`:** read the status and message first.
+  - `MISMATCH`: renew with the registrar (Marcaria), or ask them about the hold or deletion it names.
+  - `PARSE_ERROR` saying the registry extended the domain automatically: confirm the renewal was paid.
+  - `FETCH_ERROR`: we couldn't reach the registry. Renewing won't help; see if it clears by the next run.
+  - Anything else: the registry's response changed, so the check needs updating.
 
-Each of these emails **once** per problem. A certificate that alerts at 14 days sends no second email
-when it actually expires, though the weekly digest keeps listing it. Act on the first one.
+Each check emails **once** per unbroken unhealthy stretch, even if the problem changes. A certificate
+that alerts at 14 days sends no second email when it expires, nor does one that goes from
+`FETCH_ERROR` to a wrong certificate. Only after the check recovers can it alert again. The weekly
+digest keeps listing it meanwhile. Act on the first email.
 
 ## Exit codes
 

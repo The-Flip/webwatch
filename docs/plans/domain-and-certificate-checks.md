@@ -89,7 +89,7 @@ State, alerts, and exit codes need no changes. With the default threshold, an al
 
 ## Steps
 
-1. Branch. Save this as `docs/plans/domain-and-certificate-checks.md` and run `make review-plan`. Address and record the feedback before coding. `agy` was not on PATH in my shell; if it can't run, stop and tell the user.
+1. Branch. Save this as `docs/plans/domain-and-certificate-checks.md` and run `make review-plan PLAN=docs/plans/domain-and-certificate-checks.md`. Address and record the feedback before coding. `agy` was not on PATH in my shell; if it can't run, stop and tell the user.
 2. Capture the RDAP response as a fixture, trimmed to the fields used.
 3. Build tests first: facts, `exact_url`, `tls`, `domains`, then wiring.
 4. Update `Facts.md`, `Checks.md`, `Operations.md` (what to do for each alert), `Architecture.md`, `Project_Structure.md`, `Python.md`, `Testing.md`, and `docs/AGENTS.src.md`, then `make agent-docs`. The "one fetch boundary" wording must now name `tls.py`.

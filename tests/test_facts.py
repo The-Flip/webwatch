@@ -196,6 +196,9 @@ def test_domains_parse() -> None:
         {"domains": {"certificates": {"hosts": [], "min_days_left": 14}}},
         {"domains": {"redirects": ["a.museum"]}},
         {"domains": {"redirects": ["http://"]}},
+        {"domains": {"redirects": ["https://[a.museum/"]}},
+        {"domains": {"redirects": ["https://a.museum:abc/"]}},
+        {"domains": {"redirects": ["https://a.museum:65536/"]}},
         {
             "organization": {"url": "www.a.museum"},
             "domains": {"redirects": ["http://a.museum/"]},
@@ -206,3 +209,25 @@ def test_domains_parse() -> None:
 def test_bad_domains_raise(bad: dict) -> None:
     with pytest.raises(FactsError):
         parse_facts(bad)
+
+
+@pytest.mark.parametrize(
+    ("host", "valid"),
+    [
+        ("a-b.museum", True),
+        ("a" * 63 + ".museum", True),
+        ("-a.museum", False),
+        ("a-.museum", False),
+        ("a..museum", False),
+        ("museum", False),
+        ("a" * 64 + ".museum", False),
+        ("a." * 124 + "museum", False),  # 254 characters
+    ],
+)
+def test_certificate_hosts_must_be_valid_hostnames(host: str, valid: bool) -> None:
+    data = {"domains": {"certificates": {"hosts": [host], "min_days_left": 14}}}
+    if valid:
+        assert parse_facts(data).domains.certificates[0].host == host
+    else:
+        with pytest.raises(FactsError, match="not a hostname"):
+            parse_facts(data)
